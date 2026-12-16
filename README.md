@@ -6,13 +6,11 @@ solicita la **primera hora disponible** y envía un **correo** con el resultado
 
 Horario: **cada 10 minutos, todos los días**.
 
-Correos — se envía cuando:
-- se creó la cita, había cupos pero no se pudo asignar, o hubo un error;
-- en la ejecución de las **6:00 a. m.** (resumen diario, aunque no haya citas);
-- al ejecutarlo manualmente con **Run workflow**.
+Correos: por defecto se envía uno en **cada ejecución**, para confirmar que está corriendo.
 
-Para recibir correo en **todas** las ejecuciones: Settings → Secrets and variables → Actions →
-pestaña **Variables** → `CORREO_SIEMPRE` = `true`.
+Para recibir correo **solo cuando haya novedades** (cita creada, cupos sin asignar, error, resumen
+de las 6:00 a. m. o ejecución manual): Settings → Secrets and variables → Actions →
+pestaña **Variables** → `CORREO_SIEMPRE` = `false`.
 
 > GitHub puede retrasar o saltarse ejecuciones programadas cuando tiene mucha carga.
 > Si el repositorio no tiene commits en 60 días, GitHub desactiva el horario: vuelve a activarlo en Actions.

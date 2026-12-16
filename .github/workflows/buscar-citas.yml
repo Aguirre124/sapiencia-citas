@@ -57,7 +57,9 @@ jobs:
         env:
           ESTADO: ${{ steps.buscar.outputs.estado }}
           ASUNTO: ${{ steps.buscar.outputs.asunto }}
-          CORREO_SIEMPRE: ${{ vars.CORREO_SIEMPRE }}
+          # Por defecto envía correo en TODAS las ejecuciones (para confirmar que está corriendo).
+          # Para enviar solo cuando haya novedades, crea la variable CORREO_SIEMPRE = false.
+          CORREO_SIEMPRE: ${{ vars.CORREO_SIEMPRE || 'true' }}
           EVENTO: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.programado) == 'true' && 'schedule' || github.event_name }}
         run: |
           estado="${ESTADO:-error}"
