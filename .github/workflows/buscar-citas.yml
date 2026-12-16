@@ -1,0 +1,86 @@
+name: Buscar y agendar cita Sapiencia
+
+on:
+  schedule:
+    # GitHub usa hora UTC; Colombia es UTC-5.
+    - cron: '0 11 * * *'   # todos los días a las 6:00 a. m. (Colombia)
+    - cron: '0 21 * * 5'   # viernes a las 4:00 p. m. (Colombia)
+    # Ojo: GitHub puede retrasar las ejecuciones programadas varios minutos.
+  workflow_dispatch:
+    inputs:
+      auto_agendar:
+        description: 'Solicitar automáticamente la primera cita disponible'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: buscar-citas
+  cancel-in-progress: false
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Buscar y agendar cita
+        id: buscar
+        continue-on-error: true
+        env:
+          SAPIENCIA_DOCUMENTO: ${{ secrets.SAPIENCIA_DOCUMENTO }}
+          SAPIENCIA_CONTRASENA: ${{ secrets.SAPIENCIA_CONTRASENA }}
+          # Programadas: agenda salvo que la variable del repositorio AUTO_AGENDAR sea 'false'.
+          # Manuales: según la casilla del formulario.
+          AUTO_AGENDAR: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.auto_agendar) || vars.AUTO_AGENDAR || 'true' }}
+        run: node buscar-citas.js
+
+      - name: Preparar correo
+        id: correo
+        if: always()
+        run: |
+          asunto="${{ steps.buscar.outputs.asunto }}"
+          [ -z "$asunto" ] && asunto="⚠️ Error al buscar/crear la cita"
+          echo "asunto=Sapiencia: $asunto" >> "$GITHUB_OUTPUT"
+          {
+            echo "Resultado de la ejecución del $(TZ=America/Bogota date '+%Y-%m-%d %H:%M') (hora Colombia):"
+            echo
+            cat salida/resumen.txt 2>/dev/null || echo "No se generó resumen; revisa los registros de la ejecución."
+            echo
+            echo "Detalle y capturas: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > correo.txt
+
+      - name: Enviar correo
+        if: always()
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.SMTP_USUARIO }}
+          password: ${{ secrets.SMTP_CONTRASENA }}
+          from: Citas Sapiencia <${{ secrets.SMTP_USUARIO }}>
+          to: camiloaguirre24@gmail.com
+          subject: ${{ steps.correo.outputs.asunto }}
+          body: file://correo.txt
+
+      - name: Guardar capturas y resultado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: salida
+          path: salida/
+          if-no-files-found: ignore
+          retention-days: 7

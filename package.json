@@ -1,0 +1,12 @@
+{
+  "name": "sapiencia-citas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Busca (y opcionalmente agenda) citas de legalización en el portal de Sapiencia",
+  "scripts": {
+    "buscar": "node buscar-citas.js"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
