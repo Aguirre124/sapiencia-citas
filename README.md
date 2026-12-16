@@ -5,11 +5,21 @@ solicita la **primera hora disponible** y envía un **correo** con el resultado
 (cita creada, sin citas, ya tenías cita, o error) a **camiloaguirre24@gmail.com**
 (se cambia en el campo `to:` de `.github/workflows/buscar-citas.yml`).
 
-Horario (hora Colombia):
-- Todos los días a las **6:00 a. m.**
-- Viernes a las **4:00 p. m.**
+Horario: **cada 30 minutos, todos los días**.
 
-> GitHub puede retrasar las ejecuciones programadas unos minutos.
+Correos (para no recibir 48 al día) — se envía cuando:
+- se creó la cita, había cupos pero no se pudo asignar, o hubo un error;
+- en la ejecución de las **6:00 a. m.** (resumen diario, aunque no haya citas);
+- al ejecutarlo manualmente con **Run workflow**.
+
+Para recibir correo en **todas** las ejecuciones: Settings → Secrets and variables → Actions →
+pestaña **Variables** → `CORREO_SIEMPRE` = `true`.
+
+> GitHub puede retrasar o saltarse ejecuciones programadas cuando tiene mucha carga.
+> Si el repositorio no tiene commits en 60 días, GitHub desactiva el horario: vuelve a activarlo en Actions.
+>
+> Cada ejecución gasta ~1 minuto de GitHub Actions (≈1.500 min/mes). Los repositorios privados
+> gratuitos tienen 2.000 min/mes; revisa el consumo en Settings → Billing.
 
 ## 1. Crear el repositorio (privado)
 
@@ -46,11 +56,18 @@ Te debe llegar un correo. Las capturas de pantalla quedan en el artefacto `salid
 
 ## Probar en tu PC
 
+1. Abre el archivo `.env` (si no existe, copia `.env.example` como `.env`) y completa
+   `SAPIENCIA_DOCUMENTO` y `SAPIENCIA_CONTRASENA`. Este archivo está en `.gitignore` y no se sube a GitHub.
+2. Ejecuta:
+
 ```powershell
 npm install
 npx playwright install chromium
-$env:SAPIENCIA_DOCUMENTO="..."; $env:SAPIENCIA_CONTRASENA="..."; $env:AUTO_AGENDAR="false"; $env:HEADED="true"; node buscar-citas.js
+npm run local
 ```
+
+Con `AUTO_AGENDAR=false` solo busca; cámbialo a `true` para que solicite la cita.
+Resultado y capturas quedan en la carpeta `salida/`.
 
 ## Notas
 

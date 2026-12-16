@@ -7,6 +7,12 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
+// Carga credenciales locales desde .env si existe (en GitHub Actions vienen de Secrets).
+const ARCHIVO_ENV = path.join(__dirname, '.env');
+if (fs.existsSync(ARCHIVO_ENV) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(ARCHIVO_ENV);
+}
+
 const LOGIN_URL =
   'https://fondos.sapiencia.gov.co/convocatorias/acceso/index.php/Acceso_controller/fc_cargarvista?id=2';
 const PAGINA_CITAS = /frontend_adjuntar_legalizacion/;

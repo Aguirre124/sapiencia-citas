@@ -4,9 +4,10 @@
   "private": true,
   "description": "Busca (y opcionalmente agenda) citas de legalización en el portal de Sapiencia",
   "scripts": {
-    "buscar": "node buscar-citas.js"
+    "buscar": "node buscar-citas.js",
+    "local": "node buscar-citas.js"
   },
   "dependencies": {
-    "playwright": "^1.49.0"
+    "playwright": "1.66.0"
   }
 }

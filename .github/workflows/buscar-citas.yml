@@ -2,10 +2,9 @@ name: Buscar y agendar cita Sapiencia
 
 on:
   schedule:
-    # GitHub usa hora UTC; Colombia es UTC-5.
-    - cron: '0 11 * * *'   # todos los días a las 6:00 a. m. (Colombia)
-    - cron: '0 21 * * 5'   # viernes a las 4:00 p. m. (Colombia)
-    # Ojo: GitHub puede retrasar las ejecuciones programadas varios minutos.
+    # Cada 30 minutos, todos los días (GitHub usa UTC; no importa para este intervalo).
+    # Ojo: GitHub puede retrasar o saltarse ejecuciones programadas cuando hay mucha carga.
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       auto_agendar:
@@ -23,18 +22,16 @@ concurrency:
 jobs:
   buscar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    # Imagen oficial con Chromium ya instalado: evita descargar el navegador en cada ejecución.
+    # La versión debe coincidir con "playwright" en package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
       - name: Instalar dependencias
-        run: |
-          npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
+        run: npm install --no-audit --no-fund
 
       - name: Buscar y agendar cita
         id: buscar
@@ -50,12 +47,30 @@ jobs:
       - name: Preparar correo
         id: correo
         if: always()
+        shell: bash
+        env:
+          ESTADO: ${{ steps.buscar.outputs.estado }}
+          ASUNTO: ${{ steps.buscar.outputs.asunto }}
+          CORREO_SIEMPRE: ${{ vars.CORREO_SIEMPRE }}
+          EVENTO: ${{ github.event_name }}
         run: |
-          asunto="${{ steps.buscar.outputs.asunto }}"
-          [ -z "$asunto" ] && asunto="⚠️ Error al buscar/crear la cita"
+          estado="${ESTADO:-error}"
+          asunto="${ASUNTO:-⚠️ Error al buscar/crear la cita}"
+          hora_col=$(date -u -d '-5 hours' '+%H:%M')
+
+          # Para no recibir 48 correos al día, se envía correo cuando:
+          #  - se creó la cita, hubo cupos sin poder asignar, o hubo un error;
+          #  - es la ejecución de las 6:00 a. m. (resumen diario, aunque no haya citas);
+          #  - se ejecutó manualmente, o la variable CORREO_SIEMPRE es 'true'.
+          enviar=false
+          case "$estado" in agendada|encontradas|no_asignada|error) enviar=true ;; esac
+          case "$hora_col" in 06:0*|06:1*|06:2*) enviar=true ;; esac
+          [ "$EVENTO" = "workflow_dispatch" ] && enviar=true
+          [ "$CORREO_SIEMPRE" = "true" ] && enviar=true
+          echo "enviar=$enviar" >> "$GITHUB_OUTPUT"
           echo "asunto=Sapiencia: $asunto" >> "$GITHUB_OUTPUT"
           {
-            echo "Resultado de la ejecución del $(TZ=America/Bogota date '+%Y-%m-%d %H:%M') (hora Colombia):"
+            echo "Resultado de la ejecución del $(date -u -d '-5 hours' '+%Y-%m-%d %H:%M') (hora Colombia):"
             echo
             cat salida/resumen.txt 2>/dev/null || echo "No se generó resumen; revisa los registros de la ejecución."
             echo
@@ -63,7 +78,7 @@ jobs:
           } > correo.txt
 
       - name: Enviar correo
-        if: always()
+        if: always() && steps.correo.outputs.enviar == 'true'
         uses: dawidd6/action-send-mail@v3
         with:
           server_address: smtp.gmail.com
@@ -83,4 +98,4 @@ jobs:
           name: salida
           path: salida/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
