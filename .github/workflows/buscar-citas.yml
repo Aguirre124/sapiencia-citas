@@ -11,6 +11,10 @@ on:
         description: 'Solicitar automáticamente la primera cita disponible'
         type: boolean
         default: true
+      programado:
+        description: 'Ejecución automática externa (cron-job.org): correo solo si hay novedades'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,7 +58,7 @@ jobs:
           ESTADO: ${{ steps.buscar.outputs.estado }}
           ASUNTO: ${{ steps.buscar.outputs.asunto }}
           CORREO_SIEMPRE: ${{ vars.CORREO_SIEMPRE }}
-          EVENTO: ${{ github.event_name }}
+          EVENTO: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.programado) == 'true' && 'schedule' || github.event_name }}
         run: |
           estado="${ESTADO:-error}"
           asunto="${ASUNTO:-⚠️ Error al buscar/crear la cita}"
