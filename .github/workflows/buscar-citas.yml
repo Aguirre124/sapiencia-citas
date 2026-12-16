@@ -23,6 +23,8 @@ jobs:
   buscar:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Repositorio público: no se suben capturas ni se publica el resumen en los registros;
+    # el resultado detallado solo llega por correo.
     # Imagen oficial con Chromium ya instalado: evita descargar el navegador en cada ejecución.
     # La versión debe coincidir con "playwright" en package.json.
     container:
@@ -58,7 +60,7 @@ jobs:
           asunto="${ASUNTO:-⚠️ Error al buscar/crear la cita}"
           hora_col=$(date -u -d '-5 hours' '+%H:%M')
 
-          # Para no recibir 48 correos al día, se envía correo cuando:
+          # Para no recibir un correo en cada ejecución, se envía cuando:
           #  - se creó la cita, hubo cupos sin poder asignar, o hubo un error;
           #  - es la ejecución de las 6:00 a. m. (resumen diario, aunque no haya citas);
           #  - se ejecutó manualmente, o la variable CORREO_SIEMPRE es 'true'.
@@ -74,7 +76,7 @@ jobs:
             echo
             cat salida/resumen.txt 2>/dev/null || echo "No se generó resumen; revisa los registros de la ejecución."
             echo
-            echo "Detalle y capturas: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Registro de la ejecución:$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > correo.txt
 
       - name: Enviar correo
@@ -87,15 +89,6 @@ jobs:
           username: ${{ secrets.SMTP_USUARIO }}
           password: ${{ secrets.SMTP_CONTRASENA }}
           from: Citas Sapiencia <${{ secrets.SMTP_USUARIO }}>
-          to: camiloaguirre24@gmail.com
+          to: ${{ secrets.EMAIL_DESTINO }}
           subject: ${{ steps.correo.outputs.asunto }}
           body: file://correo.txt
-
-      - name: Guardar capturas y resultado
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: salida
-          path: salida/
-          if-no-files-found: ignore
-          retention-days: 3

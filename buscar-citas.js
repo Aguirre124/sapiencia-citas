@@ -26,9 +26,12 @@ function escribirSalidaGithub(clave, valor) {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${clave}=${valor}\n`);
 }
 
+// En GitHub Actions los registros del repositorio público los ve cualquiera:
+// allí el resumen solo se guarda en salida/resumen.txt (que va por correo), no en la consola.
+const EN_CI = process.env.GITHUB_ACTIONS === 'true';
+
 function resumen(texto) {
-  console.log(texto);
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, texto + '\n');
+  if (!EN_CI) console.log(texto);
   fs.mkdirSync(SALIDA, { recursive: true });
   fs.appendFileSync(path.join(SALIDA, 'resumen.txt'), texto.replace(/[#*]/g, '').trim() + '\n\n');
 }
@@ -147,7 +150,7 @@ async function main() {
           estado('agendada', `✅ Cita creada: ${d.fecha} ${h.texto}`);
           return;
         }
-        console.log(`No se asignó ${d.fecha} ${h.texto}: ${r ? r.Resultado : 'sin respuesta'}`);
+        resumen(`No se asignó ${d.fecha} ${h.texto}: ${r ? r.Resultado : 'sin respuesta'}`);
         await page.click('.swal-button').catch(() => null);
       }
     }
